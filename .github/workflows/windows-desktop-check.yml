@@ -3,6 +3,7 @@
 #   default-folder: the same, saving in the folder the app suggests.
 #   over-0.1.15:    the released 0.1.15 is installed and used, then updated; what the buyer had must still be there.
 #   made-card:      a made memory card, with real pointer clicks and the real Windows file windows.
+#   busy-*:         the setup opened as a person opens it over 0.1.15: with the app closed, during a scan, and during a save.
 # Manual only. The installer and the check's own files come from a DRAFT release of this repo, and each must match the sha256 it
 # is dispatched with before anything runs. Results go back into that draft. A check that could not run is a failure, never a pass.
 # Only the two steps that read and write the draft get the token. No key, no buyer data; no checkout is opened.
@@ -37,7 +38,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [walk, default-folder, over-0.1.15, made-card]
+        part: [busy-closed-default, busy-scan-default, busy-scan-keep, busy-save-default, busy-save-keep]
     runs-on: windows-2025
     timeout-minutes: 60
     defaults:
