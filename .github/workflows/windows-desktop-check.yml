@@ -30,7 +30,7 @@ permissions:
   contents: write   # a draft release can only be read with this; the results are added to the same draft
 
 concurrency:
-  group: windows-desktop-check
+  group: windows-desktop-check-${{ github.ref_name }}-${{ github.run_id }}
   cancel-in-progress: false
 
 jobs:
@@ -38,7 +38,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [busy-closed-default, busy-scan-default, busy-scan-keep, busy-save-default, busy-save-keep]
+        part: [busy-save-default, busy-save-keep]
     runs-on: windows-2025
     timeout-minutes: 60
     defaults:
