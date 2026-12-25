@@ -1,0 +1,103 @@
+# The last check of a Card Lifeboat Windows installer before it goes out: installed and used on a real Windows desktop.
+#   walk:           a new install, every screen used, photos from the practice card saved and compared.
+#   default-folder: the same, saving in the folder the app suggests.
+#   over-0.1.15:    the released 0.1.15 is installed and used, then updated; what the buyer had must still be there.
+#   made-card:      a made memory card, with real pointer clicks and the real Windows file windows.
+# Manual only. The installer and the check's own files come from a DRAFT release of this repo, and each must match the sha256 it
+# is dispatched with before anything runs. Results go back into that draft. A check that could not run is a failure, never a pass.
+# Only the two steps that read and write the draft get the token. No key, no buyer data; no checkout is opened.
+# Not checked here: the app under a standard Windows account, because this machine's only account is an administrator.
+name: windows-desktop-check
+
+on:
+  workflow_dispatch:
+    inputs:
+      draft:
+        description: "The draft release holding the installer and the check, e.g. windows-check-0.1.20"
+        required: true
+      version:
+        description: "The version the installer must hold, e.g. 0.1.20"
+        required: true
+      sha256:
+        description: "The installer's sha256"
+        required: true
+      check_sha256:
+        description: "The sha256 of the check's own zip"
+        required: true
+
+permissions:
+  contents: write   # a draft release can only be read with this; the results are added to the same draft
+
+concurrency:
+  group: windows-desktop-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [walk, default-folder, over-0.1.15, made-card]
+    runs-on: windows-2025
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      DRAFT: ${{ inputs.draft }}
+      VERSION: ${{ inputs.version }}
+      SHA: ${{ inputs.sha256 }}
+      CHECK_SHA: ${{ inputs.check_sha256 }}
+      OLD_SHA: a75da39fb299e6e4280ae5c40d158836e96c371b113f2a0cbfbc632b8e8752fb
+      PART: ${{ matrix.part }}
+    steps:
+      - name: Check what this run was given
+        run: |
+          if ($env:DRAFT -notmatch '^windows-check-[\d.]+$') { throw "Bad draft name." }
+          if ($env:VERSION -notmatch '^\d+\.\d+\.\d+$') { throw "Bad version." }
+          foreach ($s in $env:SHA, $env:CHECK_SHA) { if ($s -cnotmatch '^[0-9a-f]{64}$') { throw "Bad sha256." } }
+
+      - name: Fetch the installers and the check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $in = New-Item -ItemType Directory (Join-Path $env:RUNNER_TEMP 'in')
+          gh release view $env:DRAFT -R $env:GITHUB_REPOSITORY --json isDraft --jq .isDraft | Tee-Object -Variable draft
+          if ($LASTEXITCODE -ne 0 -or $draft -ne 'true') { throw "That release is not a draft." }
+          gh release download $env:DRAFT -R $env:GITHUB_REPOSITORY -D $in -p "CardLifeboat-$($env:VERSION)-x64-setup.exe" -p 'check.zip'
+          if ($LASTEXITCODE -ne 0) { throw "Could not fetch the draft's files." }
+          gh release download v0.1.15 -R $env:GITHUB_REPOSITORY -D $in -p 'CardLifeboat-0.1.15-x64-setup.exe'
+          if ($LASTEXITCODE -ne 0) { throw "Could not fetch the released installer." }
+
+      - name: Compare every file with its sha256
+        run: |
+          $in = Join-Path $env:RUNNER_TEMP 'in'
+          $want = @{ "CardLifeboat-$($env:VERSION)-x64-setup.exe" = $env:SHA; 'check.zip' = $env:CHECK_SHA; 'CardLifeboat-0.1.15-x64-setup.exe' = $env:OLD_SHA }
+          foreach ($name in $want.Keys) {
+            $file = Join-Path $in $name; $got = (Get-FileHash -Algorithm SHA256 -LiteralPath $file).Hash
+            if ($got -ne $want[$name]) { throw "$name has another sha256: $got" }
+            Write-Host "ok $got $name"
+            if ($name -notlike '*.exe') { continue }
+            $s = Get-AuthenticodeSignature -LiteralPath $file
+            Write-Host "signature: $($s.Status), $($s.SignerCertificate.Subject)"
+            if ($s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -notmatch 'Kerr & Company LLC') { throw "The signature of $name is not valid." }
+          }
+          Expand-Archive (Join-Path $in 'check.zip') (Join-Path $env:RUNNER_TEMP 'check')
+
+      - name: Use the installed app
+        id: walk
+        timeout-minutes: 50
+        run: |
+          $in = Join-Path $env:RUNNER_TEMP 'in'
+          & (Join-Path $env:RUNNER_TEMP 'check\check.ps1') -Part $env:PART -Version $env:VERSION -Out (Join-Path $env:RUNNER_TEMP 'out') -Setup (Join-Path $in "CardLifeboat-$($env:VERSION)-x64-setup.exe") -Old (Join-Path $in 'CardLifeboat-0.1.15-x64-setup.exe')
+          if ($LASTEXITCODE -ne 0) { throw "The $($env:PART) check did not pass." }
+
+      - name: Put the results into the draft
+        if: ${{ !cancelled() && steps.walk.outcome != 'skipped' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP "result-$($env:PART)-$($env:GITHUB_RUN_ID)-$($env:GITHUB_RUN_ATTEMPT).zip"
+          Compress-Archive -Path (Join-Path $env:RUNNER_TEMP 'out') -DestinationPath $zip
+          gh release upload $env:DRAFT $zip -R $env:GITHUB_REPOSITORY
+          if ($LASTEXITCODE -ne 0) { throw "Could not store the results." }
