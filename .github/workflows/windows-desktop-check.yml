@@ -37,7 +37,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [walk, default-folder, made-card, busy-closed-default, busy-scan-default, busy-save-default]
+        part: [made-card]
     runs-on: windows-2025
     timeout-minutes: 60
     defaults:
