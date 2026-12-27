@@ -53,7 +53,7 @@ jobs:
       VERSION: ${{ inputs.version }}
       SHA: ${{ inputs.sha256 }}
       CHECK_SHA: ${{ inputs.check_sha256 }}
-      OLD_SHA: a08171d6f43bb6ae159a815a0977170358567f0e84e2b7c79871270000124ab3
+      OLD_SHA: d0d4770566785849e45883698b366fb7c7922fb6ca50c0e234db3286cb720d3d
       PART: ${{ matrix.part }}
     steps:
       - name: Check what this run was given
@@ -71,13 +71,13 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or $draft -ne 'true') { throw "That release is not a draft." }
           gh release download $env:DRAFT -R $env:GITHUB_REPOSITORY -D $in -p "CardLifeboat-$($env:VERSION)-x64-setup.exe" -p 'check.zip'
           if ($LASTEXITCODE -ne 0) { throw "Could not fetch the draft's files." }
-          gh release download v0.1.20 -R $env:GITHUB_REPOSITORY -D $in -p 'CardLifeboat-0.1.20-x64-setup.exe'
+          gh release download v0.1.21 -R $env:GITHUB_REPOSITORY -D $in -p 'CardLifeboat-0.1.21-x64-setup.exe'
           if ($LASTEXITCODE -ne 0) { throw "Could not fetch the released installer." }
 
       - name: Compare every file with its sha256
         run: |
           $in = Join-Path $env:RUNNER_TEMP 'in'
-          $want = @{ "CardLifeboat-$($env:VERSION)-x64-setup.exe" = $env:SHA; 'check.zip' = $env:CHECK_SHA; 'CardLifeboat-0.1.20-x64-setup.exe' = $env:OLD_SHA }
+          $want = @{ "CardLifeboat-$($env:VERSION)-x64-setup.exe" = $env:SHA; 'check.zip' = $env:CHECK_SHA; 'CardLifeboat-0.1.21-x64-setup.exe' = $env:OLD_SHA }
           foreach ($name in $want.Keys) {
             $file = Join-Path $in $name; $got = (Get-FileHash -Algorithm SHA256 -LiteralPath $file).Hash
             if ($got -ne $want[$name]) { throw "$name has another sha256: $got" }
@@ -94,7 +94,7 @@ jobs:
         timeout-minutes: 50
         run: |
           $in = Join-Path $env:RUNNER_TEMP 'in'
-          & (Join-Path $env:RUNNER_TEMP 'check\check.ps1') -Part $env:PART -Version $env:VERSION -Out (Join-Path $env:RUNNER_TEMP 'out') -Setup (Join-Path $in "CardLifeboat-$($env:VERSION)-x64-setup.exe") -Old (Join-Path $in 'CardLifeboat-0.1.20-x64-setup.exe')
+          & (Join-Path $env:RUNNER_TEMP 'check\check.ps1') -Part $env:PART -Version $env:VERSION -Out (Join-Path $env:RUNNER_TEMP 'out') -Setup (Join-Path $in "CardLifeboat-$($env:VERSION)-x64-setup.exe") -Old (Join-Path $in 'CardLifeboat-0.1.21-x64-setup.exe')
           if ($LASTEXITCODE -ne 0) { throw "The $($env:PART) check did not pass." }
 
       - name: Put the results into the draft
