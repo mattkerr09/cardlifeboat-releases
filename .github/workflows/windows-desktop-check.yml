@@ -2,7 +2,7 @@
 #   walk:           a new install, every screen used, photos from the practice card saved and compared.
 #   default-folder: the same, saving in the folder the app suggests.
 #   made-card:      a made memory card, with real pointer clicks and the real Windows file windows.
-#   busy-*:         the setup opened as a person opens it over the released version: with the app closed, after a setup that was cut off, during a scan, and during a save.
+#   busy-*:         the setup opened as a person opens it over the released version: with the app closed, after a setup that was cut off, after one whose copying stopped, during a scan, and during a save.
 # Manual only. The installer and the check's own files come from a DRAFT release of this repo, and each must match the sha256 it
 # is dispatched with before anything runs. Results go back into that draft. A check that could not run is a failure, never a pass.
 # Only the two steps that read and write the draft get the token. No key, no buyer data; no checkout is opened.
@@ -37,7 +37,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [walk, busy-closed-default, busy-cut-default, busy-scan-default, busy-save-default]
+        part: [walk, busy-closed-default, busy-cut-default, busy-stop-default, busy-scan-default, busy-save-default]
     runs-on: windows-2025
     timeout-minutes: 60
     defaults:
